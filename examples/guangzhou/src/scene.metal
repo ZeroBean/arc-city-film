@@ -7,6 +7,7 @@ struct Params {
 };
 constant float pi=3.14159265359;
 constant float ar=16./9.;
+constant float horizon=.41;
 constant float3 cream=float3(1.,.969,.876);
 constexpr sampler linearClamp(coord::normalized, address::clamp_to_edge, filter::linear);
 float hash2(float2 p) {
@@ -25,9 +26,9 @@ float fbm(float2 p){
 }
 float bell(float u){return exp(-u*u);}
 float textMask(texture2d<float> type,float2 uv,float2 center){
- float2 q=(uv-center)*float2(1920./640.,1080./112.)+.5;
+ float2 q=(uv-center)*float2(1920./896.,1080./160.)+.5;
  if(any(q<=0.)||any(q>=1.))return 0.;
- float2 d=float2(.42/1280.,.42/224.);
+ float2 d=float2(.42/1792.,.42/320.);
  return .25*(type.sample(linearClamp,q+d).r+type.sample(linearClamp,q-d).r+type.sample(linearClamp,q+d*float2(-1.,1.)).r+type.sample(linearClamp,q+d*float2(1.,-1.)).r);
 }
 float3 filmSample(texture2d<float> tex,float2 q, float detail){
@@ -73,7 +74,7 @@ float facet(texture2d<float> plate,float2 q,float3 c){
 // Advected low density steam at either side of the hot food, fading away
 // before the title. Integrate three layers for parallax through the vapour.
 float waft(float2 p,float t,float origin,float seed){
- float y=.489+.52*(p.x-.5)*(p.x-.5)-p.y;
+ float y=horizon+.92*(p.x-.5)*(p.x-.5)-p.y;
  if(y<.005||y>.337||abs(p.x-origin)>.233)return 0.;
  float3 ray=float3((p.x-origin)*ar,y,0.);
  float sum=0.;
@@ -94,13 +95,17 @@ float2 composition(texture2d<float> tex,float2 p,constant Params &a){
     float z=(i==0||i==1||i==2||i==12||i==17||i==19||i==23||i==25||i==34)?1.:1.+.029*a.sec;
     if(i==37)z=1.+.022*smoothstep(.58,4.7,a.sec);
     float w=a.span*size.x;
-    float h=min(w/ar,(a.bottom-a.crest-4.)/.518);
-    if(i==17)h=1066.;if(i==21)h=1064.;
+    float anchor=i==37?.487:horizon;
+    float h=min(w/ar,(a.bottom-a.crest-4.)/(1.005-anchor));
+    if(i==17)h=930.;if(i==21)h=941.;
     if(i==34)h=664.;
-    float2 b=(p-float2(.5,.487))*float2(w,h)/z+float2(.5*size.x,a.crest);
-    if(i==23){
-       float v=clamp((p.y-.76)/.24,0.,1.);
-       b.y=a.crest+(p.y-.487)*927.-68.*v*v;
+    float2 b=(p-float2(.5,anchor))*float2(w,h)/z+float2(.5*size.x,a.crest);
+    // Keep roof finials and the tip of the tower in frame. Use the available
+    // height on each side of the horizon instead of cropping into the skyline.
+    if(i==39||i==40||i==23){
+       float ceiling=i==23?68.:8.;
+       float scale=p.y<anchor?(a.crest-a.top-ceiling)/anchor:(a.bottom-a.crest-5.)/(1.-anchor);
+       b.y=a.crest+(p.y-anchor)*scale/z;
     }
     float d=b.y-a.top-5.;
     if(d<30.)b.y=a.top+5.+30.*exp((d-30.)/30.);
@@ -109,7 +114,7 @@ float2 composition(texture2d<float> tex,float2 p,constant Params &a){
 // Light returns from the river as a ring spreading across the tea.
 float3 river(texture2d<float> tex, float2 p, constant Params &a){
     float2 q=composition(tex,p,a);float t=a.sec;
-    float y=p.y-.486-.252*(p.x-.5)*(p.x-.5);
+    float y=p.y-horizon-.252*(p.x-.5)*(p.x-.5);
     float wave=smoothstep(-.012,.125,y);
     float2 dp=float2(p.x*9.,y*28.);
     float v=noise(dp*.72+float2(t*.23,-t*.88));
@@ -128,7 +133,7 @@ float3 glaze(texture2d<float> tex,float2 p,constant Params &a){
     float3 c=filmSample(tex,q,(i>=18&&i<=23)?.325:.213);
     float u=saturate(a.sec/max(.04,a.duration-.04));
     float t=.57*u+.43*smoothstep(0.,1.,u),x=p.x,y=p.y,dx=x-.5;
-    float edge=.486+dx*dx*.645, low=smoothstep(edge,edge+.072,y);
+    float edge=horizon+dx*dx*.86, low=smoothstep(edge,edge+.072,y);
     if(i==1){
       float r=length(float2((x-.49)*1.62,(y-.84)*2.76));
       float phase=r-.641*t+.018*noise(p*19.2+t*.22);
@@ -138,16 +143,24 @@ float3 glaze(texture2d<float> tex,float2 p,constant Params &a){
       c=sidelight(c,.118*ring,sunlight);
     }
     if(a.steam>0.){
-       float v=waft(p,a.sec+.31,.284,1.25+.48*i)+.69*waft(p,a.sec+.31,.71,3.15+.21*i);
-       v*=smoothstep(.08,.206,abs(dx));
+       // The backlit steam at frame right catches light as the vapour rises.
+       float hot=spot(p,.817,.265,.107,.18)*(1.-smoothstep(.422,.486,y));
+       float flow=noise(p*float2(17.,9.)+float2(.61*a.sec,1.65*a.sec));
+       c=sidelight(c,hot*(flow-.5)*.69,pearl);
+       float v=.56*waft(p,a.sec+.31,.36,1.25+.48*i)+waft(p,a.sec+.31,.751,3.15+.21*i);
+       v*=smoothstep(.02,.115,abs(dx));
        c=shine(c,float3(1.,.927,.853),v*a.steam*(i==1?.86:1.10));
     }
-    if(y<.463 && i!=23)return c;
+    if(i==39){
+       float pillars=smoothstep(.12,.31,c.r-c.g)*spot(p,.83,.3,.18,.21);
+       c=sidelight(c,pillars*(.17*t-.06),sunlight);
+    }
+    if(y<horizon-.024 && i!=23)return c;
     float warm=smoothstep(.045,.27,c.r-c.b),face=facet(tex,q,c);
     float band=bell((x+.108*(y-.7)-.29-.36*t)/.175);
-    float crest=smoothstep(.485,.54,y-.4*dx*dx);
-    if(i==2||i==3||i==5||i==6||i==8||i==24||i==26||i==27){
-       float m=(i==2||i==27)?smoothstep(.48,.86,Y(c)):warm;
+    float crest=smoothstep(horizon,horizon+.052,y-.65*dx*dx);
+    if(i==2||i==3||i==5||i==6||i==7||i==8||i==24||i==26||i==27){
+       float m=(i==2||i==7||i==27)?smoothstep(.48,.86,Y(c)):warm;
        float mask=m*band*face*smoothstep(.566,.704,y);
        c=shine(c,pearl,mask*(i==3?.51:.324));
        c=sidelight(c,low*(band-.38)*m*.094,sunlight);
@@ -196,13 +209,24 @@ float3 glaze(texture2d<float> tex,float2 p,constant Params &a){
        c=sidelight(c,warm*(sun-.254)*.147,pearl);
     }
     if(i==22||i==23){
-       float arc=.497+dx*dx*(i==22?.664:.86);
+       float arc=horizon+.010+dx*dx*(i==22?.664:.86);
        float ray=bell((y-arc-(i==22?.092:.012))/.043);
        c=shine(c,sunlight,ray*band*(.294+.29*face));
        if(i==23){
           c=shine(c,float3(1.,.38,.59),spot(p,.818,.69-.324*t,.042,.154)*smoothstep(.41,.74,c.r)*.534);
           c=shine(c,pearl,face*smoothstep(.867,.985,y)*(.215+.191*cos(91.*x+t*3.)));
        }
+    }
+    if(i==38||i==40||i==42||i==43||i==44){
+        float fleck=noise(p*float2(8.,6.)+float2(.39*t,i))-.5;
+        float m=i==43?bell((y-edge)/.051):crest;
+        c=sidelight(c,m*(.23*fleck+.08*(band-.42)),sunlight);
+        float glint=i==38?smoothstep(.48,.86,Y(c)):warm;
+        c=shine(c,pearl,m*face*glint*band*(i==38?.44:.24));
+    }
+    if(i==41){
+        float rail=bell((y-horizon-.012-.46*dx*dx)/.019);
+        c=shine(c,sunlight,rail*band*(.16+.32*face));
     }
     if(i==33){
         float light=spot(p,.318+.152*t,.897,.417,.344);
@@ -295,7 +319,7 @@ float3 bowl(texture2d<float> tex,texture2d<float> brush,float2 uv,constant Param
    float2 q=composition(tex,uv,a);
    float2 p=(uv-float2(.5,.487))/(1.+.022*smoothstep(.58,4.7,s))+float2(.5,.487);
    float3 c=filmSample(tex,q,.152);
-   float shimmer=waft(p,s+.386,.238,2.131)+.7*waft(p,s+.342,.723,4.82);
+   float shimmer=waft(p-float2(0.,.077),s+.386,.238,2.131)+.7*waft(p-float2(0.,.077),s+.342,.723,4.82);
    c=shine(c,pearl,.104*shimmer*smoothstep(.125,.241,abs(p.x-.5)));
    float release=smoothstep(.4,1.92,s);
    c=sidelight(c,(.144*spot(p,.803-.27*release,.593,.29,.209)-.022)*release,sunlight);
@@ -314,7 +338,8 @@ float3 bowl(texture2d<float> tex,texture2d<float> brush,float2 uv,constant Param
    return c;
 }
 kernel void render(texture2d<float> tex [[texture(0)]],texture2d<float> title [[texture(1)]],
- texture2d<float> brush [[texture(2)]],device uchar4* target [[buffer(0)]],constant Params &a [[buffer(1)]],
+ texture2d<float> brush [[texture(2)]],texture2d<float> city [[texture(3)]],
+ device uchar4* target [[buffer(0)]],constant Params &a [[buffer(1)]],
  uint2 id [[thread_position_in_grid]]){
    float2 uv=(float2(id)+.5)/float2(a.width,a.height);
    float3 c;
@@ -325,11 +350,16 @@ kernel void render(texture2d<float> tex [[texture(0)]],texture2d<float> title [[
    c=mix(float3(l),c,.934);
    c*=1.006-.132*falloff(uv);
    c=.986*c+.005;
-   float2 center=float2(.5,a.scene==37?.366:.4132);
+   float2 center=float2(.5,a.scene==37?.349:.165);
    float opacity=a.scene==37?smoothstep(.806,1.339,a.sec):1.;
    float alpha=textMask(title,uv,center)*opacity;
    float sh=textMask(title,uv,center+float2(.00018,.0012))*opacity;
-   c*=1.-.32*sh*(1.-a.dark);
+   if(a.scene!=37){
+      float2 sub=float2(.5,.24);
+      alpha+=textMask(city,uv,sub);
+      sh+=textMask(city,uv,sub+float2(.00025,.0017));
+   }
+   c*=1.-.48*sh*(1.-a.dark);
    c=mix(c,mix(float3(.994,.965,.927),float3(.079,.041,.023),a.dark),alpha);
    c+=(hash2(float2(id)+a.frame*float2(.233,.76))+hash2(float2(id.yx)+.47*a.frame)-1.)*.0065;
    target[id.y*a.width+id.x]=uchar4(float4(saturate(c)*255.+.5,255.));

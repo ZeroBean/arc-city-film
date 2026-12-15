@@ -9,7 +9,7 @@
 #include <cmath>
 using namespace std;
 
-struct Shot {int start; const char* name; const char* plate; int top, bottom, crest; float width; int dark; float steam;};
+struct Shot {int start; const char* name; const char* plate; int top, bottom, crest; float width; int dark; float steam; int effect;};
 static Shot film[] = {
 #include "film.h"
 };
@@ -44,10 +44,10 @@ static id<MTLTexture> load(const char *name){
  return texture(w,h,pixels.data());
 }
 // All type drawn separately from the photographic plates for consistent metrics.
-static id<MTLTexture> type(const char *name, float px,float spacing, bool heavy=false){
- const int w=1280,h=224;
+static id<MTLTexture> type(const char *name, float px,float spacing, bool city=false, bool closing=false){
+ const int w=1792,h=320;
  vector<unsigned char> pixels(4*w*h);auto c=graphics(w,h,pixels.data());
- auto font=CTFontCreateWithName(heavy? CFSTR("STSongti-SC-Bold"):CFSTR("STSongti-SC-Regular"),px*2,NULL);
+ auto font=CTFontCreateWithName(city?CFSTR("HelveticaNeue-Light"):CFSTR("STSongti-SC-Bold"),px*2,NULL);
  NSString *ns=[NSString stringWithUTF8String:name];
  NSDictionary *attrs=@{(__bridge id)kCTFontAttributeName:(__bridge id)font,
  (__bridge id)kCTForegroundColorFromContextAttributeName:@YES,
@@ -58,7 +58,9 @@ static id<MTLTexture> type(const char *name, float px,float spacing, bool heavy=
  CGContextSetShouldAntialias(c,true);
  CGContextSetTextMatrix(c,CGAffineTransformIdentity);
  auto r=CTLineGetBoundsWithOptions(line,kCTLineBoundsUseGlyphPathBounds);
- CGContextSetTextPosition(c,w/2-CGRectGetMidX(r),h/2-CGRectGetMidY(r));
+ if(r.size.width>w-16||r.size.height>h-16){fprintf(stderr,"Title does not fit: %s\n",name);exit(1);}
+ if(!city && !closing) CGContextScaleCTM(c,.81,1.);
+ CGContextSetTextPosition(c,w/2/((city||closing)?1.:.81)-CGRectGetMidX(r),h/2-CGRectGetMidY(r));
  CTLineDraw(line,c);
  CGContextRelease(c);CFRelease(font);CFRelease(line);
  return texture(w,h,pixels.data());
@@ -82,16 +84,17 @@ int main(int argc,char**argv){@autoreleasepool{
  id<MTLTexture> plate=nil, title=nil;
  id<MTLBuffer> out=[GPU newBufferWithLength:w*h*4 options:MTLResourceStorageModeShared];
  id<MTLTexture> calligraphy=nil;
+ id<MTLTexture> city=type("Guangzhou",40,.75,true);
  for(int k:frames){@autoreleasepool{
    if(k<0 || k>=500)return 3;
    int idn=0;while( film[idn+1].start<=k)idn++;
    auto shot=film[idn];
    if(last!=idn){
     if(last<0||strcmp(film[last].plate,shot.plate)!=0)plate=load(shot.plate);
-    title=type(shot.name,idn==37?76:60,idn==37?6:2.3f);last=idn;
+    title=type(shot.name,shot.effect==37?102:92,shot.effect==37?6:30.0f,false,shot.effect==37);last=idn;
     fprintf(stderr,"%3d %s\n",k,shot.name);
    }
-   Params args={w,h,k,idn,(k-shot.start)/25.f,(film[idn+1].start-shot.start)/25.f,
+   Params args={w,h,k,shot.effect,(k-shot.start)/25.f,(film[idn+1].start-shot.start)/25.f,
       float(shot.top),float(shot.bottom),float(shot.crest),shot.width,float(shot.dark),shot.steam};
    if(idn==37 && !calligraphy){
      calligraphy=load("brush.png");
@@ -99,7 +102,7 @@ int main(int argc,char**argv){@autoreleasepool{
    auto cmd=[queue commandBuffer];
    auto e=[cmd computeCommandEncoder];
    [e setComputePipelineState:pipeline];
-   [e setTexture:plate atIndex:0];[e setTexture:title atIndex:1];
+   [e setTexture:city atIndex:3];[e setTexture:plate atIndex:0];[e setTexture:title atIndex:1];
    [e setBuffer:out offset:0 atIndex:0];[e setTexture:(calligraphy?calligraphy:plate) atIndex:2];
    [e setBytes:&args length:sizeof(args) atIndex:1];
    [e dispatchThreads:MTLSizeMake(w,h,1) threadsPerThreadgroup:MTLSizeMake(16,16,1)];
