@@ -11,6 +11,5 @@
 ## 来源说明
 
 - 广州样片由 ImageGen 生成底图，再以程序合成。图案、建筑和桥塔的相对位置经过艺术处理。地方题材出处见[广州篇说明](examples/guangzhou/sources.md)。
-- 天津样片中的摩天轮来自 H2v5o68z 的 [Tianjin Eye 10](https://commons.wikimedia.org/wiki/File:Tianjin_Eye_10.jpg)，经过裁切、调色。世纪钟与图书馆的美术重绘参考了 H2v5o68z 的 [Tianjin Century Clock 1](https://commons.wikimedia.org/wiki/File:Tianjin_Century_Clock_1.jpg)、[Tianjin Binhai Library 2](https://commons.wikimedia.org/wiki/File:Tianjin_Binhai_Library_2.jpg) 及 Muzzleflash 的 [Binhai library sphere](https://commons.wikimedia.org/wiki/File:Binhai_library_sphere.jpg)。这些原照片保留 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) 状态。
 - 剪辑节奏参考[潮汕短片](https://x.com/xin_pai88825/status/2131961768876691662)。仓库没有收录参考片的画面或声音。
 - 许可仅适用于本项目有权授予的权利。外链资料、第三方标识、系统字体和软件依赖各自保留原有权利及许可。仓库未分发字体或外部软件。

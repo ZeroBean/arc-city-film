@@ -1,4 +1,4 @@
-"""天津 • A wordless miniature in F, 502 frames. Offline synthesis only."""
+"""Instrumental base score in F. sound.py fits it to the final Guangzhou cut."""
 import numpy as np
 import scipy.signal as sp
 import scipy.ndimage as ndi

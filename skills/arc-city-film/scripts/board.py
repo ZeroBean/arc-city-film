@@ -7,9 +7,8 @@ import sys
 from fractions import Fraction
 from pathlib import Path
 
-SAMPLE = Path(__file__).resolve().parents[1] / "references" / "tianjin-v7.csv"
+SAMPLE = Path(__file__).resolve().parents[1] / "references" / "guangzhou.csv"
 FIELDS = "城市 镜号 类别 段落 镜头任务 参考帧数 题字 主体细节 弧线载体 上方背景 镜内变化 字色 题字延迟秒 核验与合成".split()
-# Old plans, including the Tianjin timing reference, predate the 类别 column.
 CATEGORIES = ("景观", "建筑", "美食", "文化")
 OUTRO = "片尾"
 TASKS = {
@@ -76,14 +75,19 @@ def template_slots(shots):
     """Pair each cut with a category, reserving the final reveal and its lead-in."""
     if shots < 5:
         raise ValueError("至少需要 5 镜，四类各一镜并留一镜片尾")
-    reference = [int(row["参考帧数"]) for row in load(SAMPLE)]
+    sample = load(SAMPLE)
+    reference = [int(row["参考帧数"]) for row in sample]
+    if shots == len(sample):
+        # Reuse Guangzhou's cuts and category order, keeping all local subjects out of the template.
+        return zip(reference, (row["类别"] for row in sample))
+
     outro = min(2, shots - len(CATEGORIES))
     body = reference[:-outro]
     size = shots - outro
     lengths = [body[i * len(body) // size] for i in range(size)]
 
     # In each group of four, give the longest slot to the category with
-    # the least screen time so far. The default template keeps every cut.
+    # the least screen time so far.
     frames = dict.fromkeys(CATEGORIES, 0)
     order = list(CATEGORIES)
     kinds = [""] * size
@@ -94,19 +98,18 @@ def template_slots(shots):
             kinds[i] = kind
             frames[kind] += lengths[i]
 
-    if shots != len(reference):
-        # For other lengths, give each category an equal frame budget. Keep
-        # at least one frame per shot and weight the rest by the sampled cuts.
-        budget, extra = divmod(max(sum(body), size), len(CATEGORIES))
-        for index, kind in enumerate(sorted(CATEGORIES, key=kinds.count, reverse=True)):
-            slots = [i for i, name in enumerate(kinds) if name == kind]
-            available = budget + (index < extra) - len(slots)
-            elapsed = previous = 0
-            for i in slots:
-                elapsed += lengths[i]
-                cut = nearest(Fraction(elapsed * available, frames[kind]))
-                lengths[i] = 1 + cut - previous
-                previous = cut
+    # Give each category an equal frame budget. Keep at least one frame per
+    # shot and weight the rest by the sampled cuts.
+    budget, extra = divmod(max(sum(body), size), len(CATEGORIES))
+    for index, kind in enumerate(sorted(CATEGORIES, key=kinds.count, reverse=True)):
+        slots = [i for i, name in enumerate(kinds) if name == kind]
+        available = budget + (index < extra) - len(slots)
+        elapsed = previous = 0
+        for i in slots:
+            elapsed += lengths[i]
+            cut = nearest(Fraction(elapsed * available, frames[kind]))
+            lengths[i] = 1 + cut - previous
+            previous = cut
     return zip(lengths + reference[-outro:], kinds + [OUTRO] * outro)
 
 
@@ -177,9 +180,9 @@ def stamp(frame, fps):
     return f"{h:02d}:{m:02d}:{s:02d},{ms:03d}"
 
 
-def prompts(row, duration):
+def prompts(row, duration, *, closing=False):
     kind = row.get("类别")
-    apex, edges = "41%", "65%"
+    edges = "65%"
     framing = "只留一道自然弧线延伸至左右边缘，保留可辨认的局部。"
     space = "真实环境浅景深，暗底用侧逆光。画宽50%、画高16.5%和24%处留出两行干净的空间。"
     lettering = (
@@ -187,12 +190,13 @@ def prompts(row, duration):
         "约 92 px 宋体，字形略收窄，字距疏朗。城市英文名或拼音固定贯穿正文，"
         "中心在 (50%, 24%)，约 40 px 细无衬线。末镜可单独设计。"
     )
-    if not kind:  # Unclassified v1 plans retain the original arc and single title.
-        apex, edges = "48.7%", "62%"
-        framing = "弧线向左右两边延伸出画，按真实结构紧密裁切。"
-        space = "在画宽50%、画高41.3%处留出一行干净的字位。"
-        lettering = "题字单独合成。"
-    elif kind == "美食":
+    if closing:
+        # The closing action replaces the main sequence's two-line title.
+        space = "为收尾动作和城名留白，让主体本身承接弧线。"
+        lettering = "撤去正文双行字，单独合成城名，保留读完落款的时间。"
+        if row["题字"]:
+            lettering += "按题字时码渐显片尾题句，1080p 可用 102 px 宋体。"
+    if kind == "美食":
         edges = "62%–68%"
         framing = (
             "近中景略俯拍，以盛器的连续后沿做唯一自然弧线，保留少量餐具纹理。"
@@ -202,9 +206,11 @@ def prompts(row, duration):
         )
     elif "绣绷" in row["弧线载体"] or "绣绷" in row["主体细节"]:
         edges = "75%"
+    arc = ("弧顶在画宽正中，按落款和动作的空间调整高度。"
+           if closing else f"弧顶在画宽正中、距顶约41%，两端降到约{edges}高。")
     photo = (
         f"为{row['城市']}拍一张独立的横版16:9无字摄影底图。{row['主体细节']}。"
-        f"主弧取自{row['弧线载体']}。弧顶在画宽正中、距顶约{apex}，两端降到约{edges}高。"
+        f"主弧取自{row['弧线载体']}。{arc}"
         f"{framing}上方为{row['上方背景']}，{space}"
         "顺着现场光线表现材质，保留真实比例与清晰轮廓，不强行拉弯。无题字、辅助线、水印、拼图。"
     )
@@ -250,7 +256,7 @@ def build(path, folder, fps, seconds, check_balance=False):
         if r["题字"]:
             subs.append(f"{len(subs)+1}\n{stamp(title_in, fps)} --> {stamp(end, fps)}\n{r['题字']}\n\n")
         duration = (end - start) / fps
-        photo, motion = prompts(r, duration)
+        photo, motion = prompts(r, duration, closing=i == len(rows) and r["类别"] == OUTRO)
         output.append({
             "镜号": i, "题字": r["题字"], "入帧": start, "出帧不含": end, "帧数": end - start,
             "起秒": round(start / fps, 6), "止秒": round(end / fps, 6),

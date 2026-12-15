@@ -6,7 +6,7 @@
 
 在广州，珠江的水光接到一盏早茶，茶盏的边沿又接到蒸笼里热腾腾的虾饺。镜头不停地换，目光始终落在同一道弧线上。
 
-[一句话交给 Agent](#一句话交给-agent) · [看广州和天津样片](#样片观赏) · [下载 Skill][skill-zip] · [打开广州完整工程](examples/guangzhou/)
+[一句话交给 Agent](#一句话交给-agent) · [看广州样片](#样片观赏) · [下载 Skill][skill-zip] · [打开广州完整工程](examples/guangzhou/)
 
 ## 它能做什么
 
@@ -21,11 +21,13 @@ Arc City Film 是一套给 AI Agent 用的[短片制作指南和分镜工具](sk
 
 ### 一句话交给 Agent
 
-把下面这一句复制给能访问 GitHub 的 Agent，**只需把「泉州」换成你的城市**，无需先安装 Skill。
+**把「广州」换成你想拍的城市**，将下面这句话发给能访问 GitHub 的 Agent，无需先安装 Skill。
 
 ```text
-请读取 https://github.com/ZeroBean/arc-city-film 中的 skills/arc-city-film/SKILL.md，为泉州制作一条 20 秒、16:9 的文旅短片，交付分镜和带配乐的 MP4。
+请读取 https://github.com/ZeroBean/arc-city-film 中的 skills/arc-city-film/SKILL.md，按《一穗，万家饭》的弧线构图和剪辑节奏为广州制作一条 20 秒、16:9 的文旅短片，交付分镜和带配乐的 MP4。
 ```
+
+换城市时，Agent 会根据当地的建筑、美食、文化和景观重新选材，另写片尾。
 
 只想先看创意？把最后半句改成「先给我逐镜分镜表和两个片尾方案」。有必拍的地标、想避开的题材或喜欢的参考片，也可以一起发给它。
 
@@ -38,24 +40,25 @@ Arc City Film 是一套给 AI Agent 用的[短片制作指南和分镜工具](sk
 
 | 工具 | 项目根目录下的安装位置 | 调用示例 |
 | --- | --- | --- |
-| [Codex](https://developers.openai.com/codex/skills/) | `.agents/skills/arc-city-film/` | `$arc-city-film 为泉州做一条 20 秒文旅片` |
-| [Claude Code](https://code.claude.com/docs/en/skills) | `.claude/skills/arc-city-film/` | `/arc-city-film 为泉州做一条 20 秒文旅片` |
+| [Codex](https://developers.openai.com/codex/skills/) | `.agents/skills/arc-city-film/` | `$arc-city-film 为广州做一条 20 秒文旅片` |
+| [Claude Code](https://code.claude.com/docs/en/skills) | `.claude/skills/arc-city-film/` | `/arc-city-film 为广州做一条 20 秒文旅片` |
 
-确认安装目录下能直接看到 `SKILL.md`、`references/`、`assets/` 和 `scripts/`。跨项目使用时，Codex 用户可将整个文件夹放进 `~/.agents/skills/`，Claude Code 用户放进 `~/.claude/skills/`。
+独立包内含广州样片、逐镜图和完整分镜表。确认安装目录下能直接看到 `SKILL.md`、`references/`、`assets/` 和 `scripts/`。跨项目使用时，Codex 用户可将整个文件夹放进 `~/.agents/skills/`，Claude Code 用户放进 `~/.claude/skills/`。
 
 ## 样片观赏
 
-下方是无声预览。**点击画面观看有声版**，也可以打开逐镜图，看看每次切镜时弧线落在哪里。
+### 广州《一穗，万家饭》
 
-| 广州 ·《一穗，万家饭》 | 天津 ·《九河下梢天津卫》 |
-| :---: | :---: |
-| [![广州样片，从珠江晨光到木棉花碗](docs/guangzhou.webp)][gz-film] | [![天津样片，从东疆潮汐到扇面落墨](docs/tianjin.webp)][tj-film] |
-| 从一盏早茶到一碗饭，读懂广州的「穗」。 | 海水、河水、墨水，汇成「津」的三点水。 |
-| [▶ 有声版 · 20 秒][gz-film] · [逐镜图](examples/guangzhou/frames.jpg) · [分镜表](examples/guangzhou/plan.csv) | [▶ 有声版 · 20.08 秒][tj-film] · [逐镜图](skills/arc-city-film/references/tianjin-v7.jpg) · [分镜表](skills/arc-city-film/references/tianjin-v7.csv) |
+[![广州《一穗，万家饭》无声预览，点击观看有声版](docs/guangzhou.webp)][gz-film]
 
-**广州高清下载**　[1080p MP4][gz-hd] · [4K MP4][gz-4k]　｜　**仓库内的样片**　[广州](examples/guangzhou/preview.mp4) · [天津](skills/arc-city-film/references/tianjin-v7.mp4)
+[▶ 观看有声版][gz-film] · [下载 1080p][gz-hd] · [下载 4K][gz-4k] · [仓库内的 MP4](examples/guangzhou/preview.mp4)
 
-广州展示新版双行题字和四类选材，天津保留最初的构图与节奏。两部样片均含 AI 生成和数字合成画面，部分建筑与民俗细节经过艺术处理。广州 4K 版含放大素材。
+**20 秒 · 16:9 · 25 fps · 38 镜**　从珠江晨光到茶盏与蒸笼，最后让五羊衔着的谷穗变成一粒米，落进木棉花碗。
+
+- 看[逐镜图](examples/guangzhou/frames.jpg)，对比虾饺的笼沿、海心桥的拱肋和广绣的绣绷如何接住同一道弧线。
+- 打开[分镜表](examples/guangzhou/plan.csv)和[题材出处](examples/guangzhou/sources.md)，了解每一镜的取景、时长和地方来由。
+
+样片使用 AI 生成底图与数字合成，建筑、民俗和景观细节经过艺术处理。4K 版含放大素材。
 
 ## 自己动手制作
 
@@ -74,16 +77,16 @@ python3 skills/arc-city-film/scripts/board.py build examples/guangzhou/plan.csv 
 <details>
 <summary>换一座城市，生成自己的分镜表</summary>
 
-在仓库根目录运行下面的命令。单独安装 Skill 时，从技能文件夹运行，把脚本路径改成 `scripts/board.py`。
+在仓库根目录运行下面的命令，把「广州」换成目标城市。单独安装 Skill 时，从技能文件夹运行，把脚本路径改成 `scripts/board.py`。
 
 ```sh
-python3 skills/arc-city-film/scripts/board.py template 泉州 build/quanzhou.csv --shots 38
+python3 skills/arc-city-film/scripts/board.py template 广州 build/city.csv --shots 38
 ```
 
-让 Agent 参照[广州分镜](examples/guangzhou/plan.csv)填写空表，核实每个题材的地方出处，再编译。
+空表沿用广州片的切点和类别顺序。让 Agent 参照[广州分镜](skills/arc-city-film/references/guangzhou.csv)填写目标城市的题材、字句和镜内动作，核实每个题材的地方出处，再编译。
 
 ```sh
-python3 skills/arc-city-film/scripts/board.py build build/quanzhou.csv build/quanzhou --seconds 20 --fps 25 --check-balance
+python3 skills/arc-city-film/scripts/board.py build build/city.csv build/city --seconds 20 --fps 25 --check-balance
 ```
 
 `--shots` 可改镜数，最少 5 镜。`--check-balance` 检查逐镜类别、四类是否齐全、镜数差是否在一镜以内，以及片尾是否集中在末段且最多两镜。旧表或有意偏重某一类时可省略该选项。
@@ -114,7 +117,6 @@ zsh examples/guangzhou/render.sh
 > 署名示例　[Arc City Film](https://github.com/ZeroBean/arc-city-film) · ZeroBean · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) · 已改编
 
 [skill-zip]: https://github.com/ZeroBean/arc-city-film/releases/latest/download/arc-city-film.zip
-[gz-film]: https://cdn.jsdelivr.net/gh/ZeroBean/arc-city-film@v1.1.0/examples/guangzhou/preview.mp4
-[tj-film]: https://cdn.jsdelivr.net/gh/ZeroBean/arc-city-film@v1.1.0/skills/arc-city-film/references/tianjin-v7.mp4
+[gz-film]: https://cdn.jsdelivr.net/gh/ZeroBean/arc-city-film@v1.2.0/examples/guangzhou/preview.mp4
 [gz-hd]: https://github.com/ZeroBean/arc-city-film/releases/latest/download/Guangzhou.mp4
 [gz-4k]: https://github.com/ZeroBean/arc-city-film/releases/latest/download/Guangzhou-4K.mp4

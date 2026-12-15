@@ -12,7 +12,8 @@ from pathlib import Path
 
 SKILL = Path(__file__).resolve().parents[1] / "skills" / "arc-city-film"
 BOARD = SKILL / "scripts" / "board.py"
-REFERENCE = SKILL / "references" / "tianjin-v7.csv"
+REFERENCE = SKILL / "references" / "guangzhou.csv"
+PROJECT_PLAN = SKILL.parents[1] / "examples" / "guangzhou" / "plan.csv"
 CATEGORIES = ("建筑", "美食", "文化", "景观")
 
 
@@ -43,21 +44,43 @@ class BoardTest(unittest.TestCase):
             writer.writeheader()
             writer.writerows(rows)
 
-    def test_default_template_balances_counts_and_exposure(self):
-        self.board("template", "广州", self.plan)
+    def test_guangzhou_reference_matches_project_and_finished_film(self):
+        self.assertEqual(read_csv(REFERENCE), read_csv(PROJECT_PLAN))
+        self.board("build", REFERENCE, self.output, "--check-balance")
+        data = json.loads((self.output / "时间线.json").read_text(encoding="utf-8"))
+        self.assertEqual((data["city"], data["fps"], data["frames"]), ("广州", 25, 500))
+        self.assertEqual(data["category_counts"], {**dict.fromkeys(CATEGORIES, 9), "片尾": 2})
+        self.assertEqual([s["入帧"] for s in data["shots"]], [
+            0, 32, 58, 84, 95, 101, 107, 120, 134, 147, 161, 176, 189, 203, 218,
+            226, 236, 244, 255, 267, 275, 285, 293, 301, 312, 319, 325, 333, 341,
+            348, 356, 362, 369, 375, 382, 388, 393, 398,
+        ])
+        self.assertEqual(data["shots"][-1]["出帧不含"], 500)
+        self.assertEqual(data["shots"][-1]["题字入帧"], 419)
+        subs = (self.output / "题字.srt").read_text(encoding="utf-8").strip().split("\n\n")
+        self.assertEqual([entry.splitlines()[2] for entry in subs],
+                         [r["题字"] for r in read_csv(REFERENCE)])
+        self.assertIn("城市英文名或拼音", data["shots"][-2]["动态提示词"])
+        self.assertNotIn("城市英文名或拼音", data["shots"][-1]["动态提示词"])
+        self.assertIn("102 px", data["shots"][-1]["动态提示词"])
+        self.assertEqual(subs[-1], "38\n00:00:16,760 --> 00:00:20,000\n一穗，万家饭")
+
+    def test_default_template_reuses_only_cuts_and_categories(self):
+        self.board("template", "目标城市", self.plan)
         rows = read_csv(self.plan)
         self.assertEqual(len(rows), 38)
-        self.assertEqual([r["参考帧数"] for r in rows],
-                         [r["参考帧数"] for r in read_csv(REFERENCE)])
+        self.assertEqual([(r["参考帧数"], r["类别"]) for r in rows],
+                         [(r["参考帧数"], r["类别"]) for r in read_csv(REFERENCE)])
         self.assertEqual([r["类别"] for r in rows[-2:]], ["片尾", "片尾"])
-        self.assertTrue(all(r["城市"] == "广州" and not r["题字"] for r in rows))
+        for row in rows:
+            self.assertEqual(row["城市"], "目标城市")
+            for key in ("题字", "主体细节", "弧线载体", "上方背景", "镜内变化", "字色", "核验与合成"):
+                self.assertEqual(row[key], "")
         self.assertEqual(len({r["镜头任务"] for r in rows}), 38)
-        for start in range(0, 36, 4):
-            self.assertCountEqual([r["类别"] for r in rows[start:start + 4]], CATEGORIES)
         frames = Counter()
         for r in rows[:-2]:
             frames[r["类别"]] += int(r["参考帧数"])
-        self.assertLessEqual(max(frames.values()) - min(frames.values()), 1)
+        self.assertEqual(frames, {"建筑": 99, "美食": 98, "文化": 98, "景观": 98})
 
     def test_custom_templates(self):
         for shots in (5, 6, 7, 14, 43):
@@ -72,7 +95,7 @@ class BoardTest(unittest.TestCase):
                 self.assertLessEqual(max(sizes) - min(sizes), 1)
                 self.assertGreater(min(sizes), 0)
                 lengths = [int(r["参考帧数"]) for r in rows]
-                self.assertEqual(sum(lengths), 502)
+                self.assertEqual(sum(lengths), 500)
                 self.assertEqual(lengths[-1], 102)
                 self.assertGreater(min(lengths), 0)
                 frames = Counter()
@@ -108,6 +131,10 @@ class BoardTest(unittest.TestCase):
             cursor += shot["帧数"]
             self.assertEqual(shot["出帧不含"], cursor)
             photo = shot["无字底图提示词"]
+            if shot["镜号"] == len(rows):
+                self.assertNotIn("两行", photo)
+                self.assertNotIn("题句", shot["动态提示词"])
+                continue
             for text in ("距顶约41%", "画高16.5%和24%", "真实环境浅景深", "侧逆光"):
                 self.assertIn(text, photo)
             for text in ("(50%, 16.5%)", "92 px 宋体", "(50%, 24%)", "40 px 细无衬线",
@@ -141,21 +168,27 @@ class BoardTest(unittest.TestCase):
             self.assertEqual(float(box.get("x")) + float(box.get("width")) / 2, 960)
             self.assertAlmostEqual(float(box.get("y")) + float(box.get("height")) / 2, 1080 * height)
 
-    def test_legacy_plan_keeps_timing_and_subtitles(self):
-        self.board("build", REFERENCE, self.output)
+    def test_legacy_plan_preserves_timing_with_current_composition(self):
+        rows = read_csv(REFERENCE)
+        for row in rows:
+            del row["类别"]
+        rows[0]["参考帧数"] = "57"  # One extra second in a user's custom plan.
+        self.save_plan(rows)
+        result = self.board("build", self.plan, self.output)
+        self.assertIn("缺少类别", result.stderr)
         data = json.loads((self.output / "时间线.json").read_text(encoding="utf-8"))
         self.assertEqual(data["category_counts"]["未分类"], 38)
-        self.assertEqual(data["frames"], 502)
-        for source, shot in zip(read_csv(REFERENCE), data["shots"]):
+        self.assertEqual(data["frames"], 525)
+        for source, shot in zip(rows, data["shots"]):
             self.assertEqual(shot["帧数"], int(source["参考帧数"]))
             self.assertEqual(shot["题字"], source["题字"])
             self.assertEqual(shot["类别"], "")
-            for text in ("紧密裁切", "距顶约48.7%", "两端降到约62%", "画高41.3%"):
-                self.assertIn(text, shot["无字底图提示词"])
-            self.assertNotIn("城市英文名", shot["动态提示词"])
+            self.assertIn("距顶约41%", shot["无字底图提示词"])
+            self.assertIn("画高16.5%和24%", shot["无字底图提示词"])
+            self.assertIn("城市英文名", shot["动态提示词"])
         subs = (self.output / "题字.srt").read_text(encoding="utf-8")
-        self.assertIn("00:00:16,680 --> 00:00:20,080\n九河下梢", subs)
-        result = self.board("build", REFERENCE, self.output, "--check-balance", ok=False)
+        self.assertIn("00:00:17,760 --> 00:00:21,000\n一穗，万家饭", subs)
+        result = self.board("build", self.plan, self.output, "--check-balance", ok=False)
         self.assertIn("缺少类别", result.stderr)
 
     def test_strict_check_requires_all_four_categories(self):
