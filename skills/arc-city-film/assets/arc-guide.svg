@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <title>16:9 透明构图参考线 · 导出前隐藏</title>
+  <desc>上方虚框为常规题字区，准星为弧顶，曲线为参考轮廓。图层按画幅同比例缩放。</desc>
+  <defs>
+    <g id="lines" fill="none">
+      <path d="M0 669.6 Q960 382.32 1920 669.6"/>
+      <path d="M935 525.96h50 M960 501v50"/>
+      <path stroke-dasharray="12 10" d="M960 0V1080 M0 446.256H1920"/>
+      <rect x="748" y="405.256" width="424" height="82" rx="4" stroke-dasharray="6 6"/>
+    </g>
+  </defs>
+  <use href="#lines" stroke="#12212b" stroke-width="5" opacity=".55"/>
+  <use href="#lines" stroke="#79ffe0" stroke-width="2"/>
+</svg>

@@ -1,0 +1,4 @@
+interface:
+  display_name: "一条弧线看一座城"
+  short_description: "为城市文旅短片设计弧线匹配剪辑、逐镜提示词和有地方来由的片尾"
+  default_prompt: "用 $arc-city-film 为杭州做一条约 20 秒的横版文旅短片，沿用天津版的弧线和节奏，重新选材并设计片尾。"
